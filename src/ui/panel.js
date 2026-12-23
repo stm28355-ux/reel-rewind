@@ -23,7 +23,7 @@ export const clearPick = () => { picked = null; sure = false; };
 
 export function rollWeight(dt) { // 重さの数字を、今の重さまで ころがす
   const to = V.show?.w ?? 1; if (V.mode === 'aim' || V.mode === 'choose' || V.mode === 'land') { shown = V.mode === 'aim' ? 1 : to; } else { const k = 1 - Math.exp(-dt * 0.016); shown = Math.exp(Math.log(shown) + (Math.log(to) - Math.log(shown)) * k); if (Math.abs(shown / to - 1) < 0.004) shown = to; }
-  const el = $('#w'); if (el) { const s = V.mode === 'aim' ? kg(G.d.best) : kg(shown); if (el.textContent !== s) el.textContent = s; }
+  const el = $('#w'); if (el) { const s = V.mode === 'aim' ? kg(G.d.best) : kg(shown); if (el.textContent !== s) { el.textContent = s; el.classList.toggle('long', s.length > 5); } }
 }
 
 export function panel() {

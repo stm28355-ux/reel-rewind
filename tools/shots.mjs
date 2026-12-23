@@ -42,9 +42,26 @@ const CHECK = `(() => {
     if (r.right > W + 1 || r.left < -1) out.push(name + ' 画面の横から出る');
     if (fixed && (r.bottom > H + 1 || r.top < -1)) out.push(name + ' 窓が画面の縦から出る');
     if (['hidden', 'clip'].includes(cs.overflowX) && el.scrollWidth > el.clientWidth + 1 && el.textContent.trim() && !el.querySelector('.fi')) out.push(name + ' 文字が切れる');
+    // ボタンの文字が、ふち（枠の線の内側）から出ていないか（幅1024の「入れかえ」が、切れずにふちへ重なっていた）
+    const btn = el.closest('button');
+    if (btn && !el.querySelector('canvas, img, .fi')) for (const n of el.childNodes) { if (n.nodeType !== 3 || !n.textContent.trim()) continue; const q = document.createRange(); q.selectNodeContents(n); const t = q.getBoundingClientRect(); const b = btn.getBoundingClientRect(); const c = getComputedStyle(btn); const over = Math.max(b.left + parseFloat(c.borderLeftWidth) - t.left, t.right - (b.right - parseFloat(c.borderRightWidth))); if (over > 0.5) out.push(name + ' 「' + n.textContent.trim() + '」がボタンのふちから出る ' + over.toFixed(1) + 'px'); }
     const fs = parseFloat(cs.fontSize);
     if (fs < 11 && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) out.push(name + ' 文字が小さい ' + fs + 'px');
   }
+  // 重さ・連・のこりが、長い数でも重ならないか（幅1024の1投目で「1,055 kg」と「5連」が重なっていた）
+  const num = document.querySelector('#num'); const w = document.querySelector('#w');
+  if (w && num.offsetWidth && !document.body.dataset.dialog) {
+    const was = [w.textContent, num.querySelector('.ch').innerHTML]; const box = (e) => { const q = document.createRange(); q.selectNodeContents(e); return q.getBoundingClientRect(); };
+    if (!num.querySelector('.ch b')) num.querySelector('.ch').innerHTML = '<span></span><b></b>';
+    for (const [a, b] of [['1,055', '5連'], ['9,999', '12連'], ['99.9万', '12連'], ['8,888億', '12連']]) {
+      w.textContent = a; w.classList.toggle('long', a.length > 5); num.querySelector('.ch b').textContent = b;
+      const bs = [['見出し', box(num.querySelector('.w small'))], ['重さ', box(w)], ['kg', box(num.querySelector('.w i'))], ['連', box(num.querySelector('.ch b'))], ['のこり', num.querySelector('.fl').getBoundingClientRect()]];
+      for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { const [p, q] = [bs[i][1], bs[j][1]]; const x = Math.min(p.right, q.right) - Math.max(p.left, q.left); const y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); if (x > 1 && y > 6 && !(i === 0 && j === 1)) out.push('#num ' + a + 'kg・' + b + '：「' + bs[i][0] + '」と「' + bs[j][0] + '」が重なる ' + x.toFixed(0) + '×' + y.toFixed(0) + 'px'); }
+    }
+    w.textContent = was[0]; w.classList.toggle('long', was[0].length > 5); num.querySelector('.ch').innerHTML = was[1];
+  }
+  // 主の札：いちばん長い重さでも、自分の札と石垣から出ないか（幅1024で「1,500万kg」が海へ出ていた）
+  for (const b of document.querySelectorAll('.boss b')) { const d = b.closest('.boss > div'); if (!d.offsetWidth) continue; const t0 = b.textContent; for (const t of [t0, '4,096億kg']) { b.textContent = t; const q = document.createRange(); q.selectNodeContents(b); const r = q.getBoundingClientRect(); const c = d.getBoundingClientRect(); const p = document.querySelector('#wall').getBoundingClientRect(); if (r.right > c.right - 1 || c.right > p.right) out.push('主の札「' + t + '」が出る ' + Math.max(r.right - c.right + 1, c.right - p.right).toFixed(0) + 'px'); } b.textContent = t0; }
   return [...new Set(out)].slice(0, 15);
 })()`;
 
