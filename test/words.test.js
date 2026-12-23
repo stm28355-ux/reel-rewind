@@ -34,7 +34,7 @@ test('画面に開発の言葉が出ない', () => {
   const bad = /ボット|乱数|シード|デバッグ|座標|フラグ|ターン|パラメータ|TODO|FIXME/;
   for (const f of readdirSync(new URL('src/ui/', root))) {
     if (['test.js', 'playlog.js'].includes(f)) continue;
-    const src = read(`src/ui/${f}`).split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+    const src = read(`src/ui/${f}`).split(/\r?\n/).map((l) => l.replace(/(^|\s)\/\/.*$/, '')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(src, bad, f);
   }
 });
