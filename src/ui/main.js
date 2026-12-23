@@ -1,4 +1,5 @@
 // 起動・画面の切りかえ・入力・保存・場面（?test=名前）。
+import { OWN } from './format.js';
 import { newDay, isOver, rulesOf, won, refresh } from '../core/game.js';
 import { SEAS, seaOf, BOSS } from '../core/seas.js';
 import { FISH } from '../core/fish.js';
@@ -79,7 +80,7 @@ P.onPlay({ change(k) { if (screen !== 'play') return; if (k !== 'msg') panel(); 
 
 // ---- 押す ----
 const HOME = 'https://stm28355-ux.github.io/reel-rewind/'; // ほかの所に置いた時も、送るリンクは公開のページを指す
-const share = () => { const d = ended.d; const here = /github\.io$|^localhost$/.test(location.hostname) ? location.href.split('#')[0].split('?')[0] : HOME; const url = `${here}#${d.sea}-${d.seed}-${d.wave ?? 0}-${Math.floor(d.best)}`; const ok = () => { ended.copied = true; drawPage(); }; navigator.clipboard?.writeText(url).then(ok, () => fallback(url, ok)) ?? fallback(url, ok); };
+const share = () => { const d = ended.d; const here = OWN ? location.href.split('#')[0].split('?')[0] : HOME; const url = `${here}#${d.sea}-${d.seed}-${d.wave ?? 0}-${Math.floor(d.best)}`; const ok = () => { ended.copied = true; drawPage(); }; navigator.clipboard?.writeText(url).then(ok, () => fallback(url, ok)) ?? fallback(url, ok); };
 const fallback = (t, ok) => { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); try { document.execCommand('copy'); } catch { /* 写せない */ } a.remove(); ok(); };
 const readGift = () => { const m = /^#([a-z]+)-(\d+)-(\d)-(\d+)$/.exec(location.hash); if (m && seaOf(m[1])) { gift = { sea: m[1], seed: +m[2], wave: Math.min(4, +m[3]), score: +m[4] }; } };
 const ACT = {

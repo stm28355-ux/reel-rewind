@@ -5,7 +5,7 @@ import { SEAS, seaOf, GIFT, BOSS } from '../core/seas.js';
 import { needOf, MAXWAVE, won } from '../core/game.js';
 import { icon } from './sprites.js';
 import { KIND, dan, charm } from './panel.js';
-import { kg, clock } from './format.js';
+import { kg, clock, OWN } from './format.js';
 import { VERSION } from '../version.js';
 
 const close = (label = 'もどる') => `<button class="close" data-act="close" aria-label="${label}">×</button>`;
@@ -45,7 +45,7 @@ export const settings = (S, R, { sure = false, inGame = false } = {}) => `<div c
   <div class="ln"><p>音</p><button data-act="mute">${S.mute ? '消えている' : '出ている'}</button></div>
   <div class="ln"><p>うごきの速さ</p><button data-act="pace">${{ 1: 'ふつう', 1.6: '速い', 2.4: 'とても速い' }[S.pace ?? 1]}</button></div>
   <div class="ln rc"><p>記録</p><ul><li>投げた <b>${(R.counts.cast ?? 0).toLocaleString('en')}</b>回</li><li>釣った主 <b>${Object.values(R.boss).reduce((a, b) => a + b, 0)}</b>匹</li><li>一番重い一投 <b>${kg(R.max.w ?? 0)}</b>kg</li><li>一番長い食いつき <b>${R.max.chain ?? 0}</b>連</li><li>遊んだ時間 <b>${clock(R.playSec)}</b></li></ul></div>
-  <div class="ln"><p>操作の記録<small>作り手に渡すための、押した所の記録</small></p><button data-act="log">書き出す</button></div>
+  ${OWN ? '<div class="ln"><p>操作の記録<small>作り手に渡すための、押した所の記録</small></p><button data-act="log">書き出す</button></div>' : ''}
   <div class="ln"><p>記録を全部消す</p><button data-act="wipe" class="${sure ? 'sure' : ''}">${sure ? 'もう一度押すと消える' : '消す'}</button></div>
   <p class="ver">版 ${VERSION}　書体：Potta One・M PLUS Rounded 1c（SIL Open Font License）</p></div>`;
 

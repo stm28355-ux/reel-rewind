@@ -7,3 +7,5 @@ export function kg(w) {
 }
 export const mul = (m) => `×${Math.round(m * 100) / 100}`;
 export const clock = (sec) => (sec >= 3600 ? `${Math.floor(sec / 3600)}時間${Math.floor((sec % 3600) / 60)}分` : sec >= 60 ? `${Math.floor(sec / 60)}分` : `${Math.floor(sec)}秒`);
+// 公開のページか、手元か。ほかの所に置いた時は、書き出しが使えず、送るリンクは公開のページを指す
+export const OWN = /github\.io$|^localhost$/.test(globalThis.location?.hostname ?? '');
