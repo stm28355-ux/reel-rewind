@@ -4,10 +4,10 @@ import { W, H } from '../core/sim.js';
 export function layout(vw, vh) {
   const stack = vw < vh * 1.05;
   if (stack) {
-    const sky = Math.round(Math.max(96, Math.min(150, vh * 0.135)));
-    const cell = Math.floor(Math.min((vw - 4) / W, (vh * 0.56) / H));
+    const sky = Math.round(Math.max(88, Math.min(150, vh * 0.12)));
+    const cell = Math.floor(Math.min((vw - 4) / W, Math.max(30, (vh - sky - 346) / (H + 0.35)), (vh * 0.62) / H));
     const x0 = Math.round((vw - cell * W) / 2); const bottom = sky + cell * H + Math.round(cell * 0.35);
-    return { vw, vh, stack, sky, cell, x0, y0: sky, sea: { x: 0, w: vw, bottom }, wall: { x: 0, y: bottom, w: vw, h: vh - bottom }, small: true };
+    return { vw, vh, stack, sky, cell, x0, y0: sky, sea: { x: 0, w: vw, bottom }, wall: { x: 0, y: bottom, w: vw, h: vh - bottom }, small: true, tight: vh - bottom < 330 };
   }
   const sky = Math.round(Math.max(48, Math.min(150, vh * 0.145)));
   const least = vh < 460 ? 330 : 344;

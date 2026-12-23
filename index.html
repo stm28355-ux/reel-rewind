@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>Reel Rewind（えびで主を釣る）</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="えび1匹が、食われるたびに大きな魚になる。時を巻きもどして、海の主を釣る釣りパズル。">
+<meta name="claude:search" content="釣り ゲーム パズル 時間を巻きもどす 魚が魚を食べる 倍率 海の主 大漁旗 Reel Rewind えびで主を釣る">
+<meta name="theme-color" content="#1c4fb0">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-face="大漁旗の港" data-screen="load">
+<canvas id="cv" aria-label="海"></canvas>
+<header id="top" hidden>
+  <nav id="pen">
+    <button data-act="book" aria-label="魚の帖"><i>帖</i></button>
+    <button data-act="how" aria-label="遊び方"><i>？</i></button>
+    <button data-act="menu" aria-label="港と設定"><i>港</i></button>
+  </nav>
+  <p id="ban" role="status"></p>
+</header>
+<section id="wall" hidden>
+  <div id="num"></div>
+  <div id="act">
+    <button id="up" data-act="land"><b>上げる</b></button>
+    <button class="s" data-act="rewind"><svg viewBox="0 0 24 24"><path d="M12 5V1L6 6.5 12 12V8a5 5 0 1 1-5 5H4a8 8 0 1 0 8-8z"/></svg>巻く</button>
+    <button class="s" data-act="wait"><svg viewBox="0 0 24 24"><path d="M5 2h14v4l-5 6 5 6v4H5v-4l5-6-5-6z"/></svg>待つ</button>
+    <button class="s" data-act="hint"><svg viewBox="0 0 24 24"><path d="M12 5C6 5 2.5 9.5 1 12c1.5 2.5 5 7 11 7s9.5-4.5 11-7c-1.5-2.5-5-7-11-7zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></svg>見立て</button>
+    <button class="s" data-act="master"><svg viewBox="0 0 24 24"><path d="M5 2l16 10L5 22z"/></svg>師匠</button>
+    <button class="s" data-act="renew"><svg viewBox="0 0 24 24"><path d="M2 9c3-4 6-4 9 0s6 4 9 0l1.5 2.5c-3.500 4-8 4-11.5 0-2-2.5-4-2.5-6 0zM2 16c3-4 6-4 9 0s6 4 9 0l1.5 2.5c-3.500 4-8 4-11.5 0-2-2.5-4-2.5-6 0z"/></svg>入れかえ</button>
+  </div>
+  <div id="get"></div>
+  <div id="rod"></div>
+  <div id="info"></div>
+</section>
+<button id="open" data-act="open" hidden><span>押して、海へ出る</span></button>
+<section id="page" hidden></section>
+<noscript>このゲームは、JavaScript で動きます。</noscript>
+<script type="module" src="src/ui/main.js"></script>
+</body>
+</html>

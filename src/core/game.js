@@ -10,12 +10,12 @@ export const SLOTS = 4;
 export const MAXLV = 3;
 
 // wave … 波の高さ（0〜）。1つ上がるごとに、主のいる重さが WAVE 倍・始めの糸が +1
-export const WAVE = 12;
-export const MAXWAVE = 5;
+export const WAVE = 8;
+export const MAXWAVE = 4;
 export const needOf = (need, wave) => need * WAVE ** wave;
 export function newDay(seaId, seed, wave = 0) {
   const def0 = seaOf(seaId); const def = { ...def0, boss: def0.boss.map((b) => ({ ...b, need: needOf(b.need, wave) })) };
-  return { v: SAVE_VERSION, sea: seaId, seed, wave, world: makeSea(seed, def), rod: [], slots: SLOTS, casts: def.casts, n: 0, best: 0, total: 0, gifts: [], caught: [], log: [] };
+  return { v: SAVE_VERSION, sea: seaId, seed, wave, world: makeSea(seed, def), rod: [], slots: SLOTS, casts: def.casts, n: 0, best: 0, total: 0, gifts: [], caught: [], log: [], hist: [] };
 }
 // 一投の重さのけたが上がるたびに、糸が1のびる（1,000 kg から）
 export const digits = (w) => Math.max(0, Math.floor(Math.log10(Math.max(1, w)) + 1e-9) - 2);
@@ -50,6 +50,7 @@ export function land(d, s, { take = true, slot = null, moves = '', x = 0 } = {})
     if (b.gift === 'slot') e.slots += 1;
     if (b.gift === 'casts') e.casts += 2;
   } else if (take && FISH[s.tip]) e.rod = attach(d, s.tip, slot);
+  e.hist = [...d.hist, { sp: s.caught ?? s.tip, w: s.w, n: s.bites, boss: !!s.caught }];
   e.log = [...d.log, [x, moves, take ? (slot ?? -1) : -2]];
   return e;
 }
