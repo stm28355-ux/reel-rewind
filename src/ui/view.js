@@ -54,7 +54,7 @@ export function drawSea(g, V, t) {
   // マスの目印
   g.fillStyle = 'rgba(255,253,244,.3)'; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!s.rock[at(x, y)]) { g.beginPath(); g.arc(cx(L, x), cy(L, y), Math.max(1.3, cell * 0.035), 0, 7); g.fill(); }
   // 主
-  for (const b of s.boss) if (!b.done) boss(g, V, b, t);
+  const gone = V.mode === 'land' ? s.caught : null; for (const b of s.boss) if (!b.done && b.id !== gone) boss(g, V, b, t);
   // 見立ての道
   if (V.ghost?.length) { g.save(); g.strokeStyle = KI; g.lineWidth = Math.max(4, cell * 0.11); g.lineCap = 'round'; g.setLineDash([0.1, cell * 0.25]); g.lineDashOffset = -t * 0.02; g.beginPath(); V.ghost.forEach((p, i) => { const [x, y] = [cx(L, p.x), Math.max(L.y0 - 4, cy(L, p.y))]; if (i && Math.abs(p.x - V.ghost[i - 1].x) <= 1) g.lineTo(x, y); else g.moveTo(x, y); }); g.strokeStyle = INK; g.lineWidth += 5; g.stroke(); g.strokeStyle = KI; g.lineWidth -= 5; g.stroke(); g.restore(); const e = V.ghost.at(-1); ring(g, cx(L, e.x), cy(L, e.y), cell * (0.46 + Math.sin(t * 0.008) * 0.05), KI); }
   if (V.plan?.length && V.mode !== 'watch') { g.fillStyle = NORI; for (const p of V.plan) { g.beginPath(); g.arc(cx(L, p.x), cy(L, p.y), cell * 0.075, 0, 7); g.fill(); } }
@@ -67,6 +67,7 @@ export function drawSea(g, V, t) {
   for (const q of list) { const F = FISH[q.f.sp]; const kd = kindOf(F.size); drawFish(g, F.id, cx(L, q.x), cy(L, q.y) + Math.sin(t * 0.003 + q.f.id) * cell * 0.03, cell * LEN[F.size] * fat(q.f), q.f.dx, t, { seed: q.f.id, fast: q.on === 1 || q.moving, alpha: live && !kd ? 0.88 : 1 }); }
   // 糸
   if (V.mode !== 'aim' && V.mode !== 'land') rope(g, V, t);
+  for (const b of s.boss) if (!b.done && b.id !== gone) bossTag(g, V, b, t);
   // 印と、次に泳ぐ向き
   if (live) for (const q of list) {
     const F = FISH[q.f.sp]; const x = cx(L, q.x); const y = cy(L, q.y); const kd = kindOf(F.size); const r = Math.max(6.5, cell * 0.135);
@@ -83,7 +84,7 @@ const ring = (g, x, y, r, c) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.strokeS
 
 export const hookAt = (V) => { const { a, b, k } = V; const pts = [{ x: a.x, y: a.y }, ...b.path.slice(a.path.length).map((c) => ({ x: c % W, y: Math.floor(c / W) }))]; const q = ease(k) * (pts.length - 1); const i = Math.min(pts.length - 2, Math.floor(q)); if (pts.length < 2) return pts[0]; let dx = pts[i + 1].x - pts[i].x; if (Math.abs(dx) > W / 2) dx += dx > 0 ? -W : W; return { x: pts[i].x + dx * (q - i), y: lerp(pts[i].y, pts[i + 1].y, q - i), n: i }; };
 export const tipScreen = (L, x) => ({ x: cx(L, x), y: L.sky - boatScale(L) * 100 });
-const boatScale = (L) => Math.min(L.sky * 0.0066, L.cell * 0.0145, 0.92);
+const boatScale = (L) => Math.min(L.sky * (L.stack ? 0.005 : 0.0066), L.cell * 0.0145, 0.92);
 function rope(g, V, t) {
   const { L } = V; const p = hookAt(V); const n0 = V.a.path.length + (p.n ?? 0); const pts = V.b.path.slice(0, n0).map((c) => ({ x: c % W, y: Math.floor(c / W) })); pts.push(p);
   const top = { x: cx(L, V.a.path.length ? V.b.path[0] % W : p.x), y: L.sky - boatScale(L) * 72 };
@@ -125,7 +126,10 @@ function boss(g, V, b, t) {
   const x = cx(L, b.x) + (ok ? Math.sin(t * 0.03) * 2 : 0); const y = cy(L, b.y) + Math.sin(t * 0.0014 + b.x) * 2; const dir = b.x < W / 2 ? 1 : -1;
   const r = cell * 0.95; const gr = g.createRadialGradient(x, y, cell * 0.1, x, y, r); gr.addColorStop(0, ok ? 'rgba(255,224,60,1)' : 'rgba(26,31,61,.72)'); gr.addColorStop(0.7, ok ? 'rgba(255,200,31,.6)' : 'rgba(26,31,61,.4)'); gr.addColorStop(1, 'rgba(26,31,61,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
   drawFish(g, b.id, x, y, cell * BOSSLEN * (near ? 1.08 : 1), dir, t);
-  // 札：いる重さ
+}
+// 札：いる重さ（魚より手前に描く）
+function bossTag(g, V, b, t) {
+  const { L, show } = V; const { cell } = L; const ok = V.mode === 'fish' && show.w >= b.need; const x = cx(L, b.x); const y = cy(L, b.y) + Math.sin(t * 0.0014 + b.x) * 2;
   const size = Math.max(11.5, cell * 0.25); const text = `${kg(b.need)}kg`; g.font = `${size}px ${HEAD}`; const tw = g.measureText(text).width + size * 0.9; const ty = y - cell * 0.86; const tx = Math.max(L.sea.x + tw / 2 + 4, Math.min(L.vw - tw / 2 - 4, x));
   g.fillStyle = INK; g.fillRect(tx - tw / 2 - 3, ty - size * 0.78 - 3, tw + 6, size * 1.5 + 6); g.fillStyle = ok ? KI : NORI; g.fillRect(tx - tw / 2, ty - size * 0.78, tw, size * 1.5); g.fillStyle = ok ? SHU : INK; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, tx, ty);
 }

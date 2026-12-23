@@ -24,6 +24,16 @@ export function cast12(r, pool) {
   return out;
 }
 
+// 水面から、岩と主をよけて、どの主のとなりにも行けるか
+export function reach(rocks, boss, wrap) {
+  const wall = new Set([...rocks, ...boss.map((b) => at(b.x, b.y))]); const seen = new Set([0]); const q = [[0, 0]];
+  while (q.length) {
+    const [x, y] = q.pop();
+    for (const [dx, dy] of Object.values(DIRS)) { const X = wrap ? (x + dx + W) % W : x + dx; const Y = y + dy; const c = at(X, Y); if (!inside(X, Y) || seen.has(c) || wall.has(c)) continue; seen.add(c); q.push([X, Y]); }
+  }
+  return boss.every((b) => Object.values(DIRS).some(([dx, dy]) => inside(b.x + dx, b.y + dy) && seen.has(at(b.x + dx, b.y + dy))));
+}
+
 export function makeSea(seed, def) {
   const r = rngFrom(seedOf('sea', def.id, seed));
   const cast = cast12(r, def.pool);
@@ -41,6 +51,7 @@ export function makeSea(seed, def) {
     // 主の入口（となりのマス）はふさがない。岩は底と横に寄せる
     if (boss.some((b) => Math.abs(b.x - x) + Math.abs(b.y - y) === 1)) continue;
     if (r() > (y >= 6 ? 0.9 : x < 2 || x > W - 3 ? 0.6 : 0.22)) continue;
+    if (!reach([...rocks, c], boss, !!def.wrap)) continue; // 主への道をふさぐ岩は置かない
     rocks.push(c);
   }
   for (const c of rocks) used.add(c);

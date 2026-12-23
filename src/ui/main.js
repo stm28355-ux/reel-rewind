@@ -7,7 +7,8 @@ import { search } from '../core/bot.js';
 import { cast, step } from '../core/sim.js';
 import { seedOf } from '../core/rng.js';
 import { layout } from './layout.js';
-import { paintBack, phaseOf, SKY, rays, seigaiha } from './paint.js';
+import { phaseOf } from '../core/hours.js';
+import { paintBack, SKY, rays, seigaiha } from './paint.js';
 import { loadSprites, fitSprites, drawFish } from './sprites.js';
 import { drawSea, fxDraw } from './view.js';
 import { makeFlag, drawFlag } from './flag.js';
@@ -23,7 +24,7 @@ import { TEST, SCENE, SCENES, scene, loop } from './test.js';
 const { V, G } = P; const $ = (q) => document.querySelector(q); const cv = $('#cv'); const g = cv.getContext('2d'); const page = $('#page');
 let S = loadSettings(); let R = { fish: {}, boss: {}, seas: {}, daily: {}, ...loadRecords() };
 let screen = 'load'; let L; let dpr = 1; let back = null; let backKey = ''; let flag = null; let lift = 0; let lifting = false; let T = 0; let demos = []; let layer = ''; // layer … 開いている1枚（book/how/menu/set）
-let title = null; let sel = 'iso'; let wave = 0; let bookSel = 'iwashi'; let gift = null; let sureWipe = false; let ended = null; let from = 0; let mode = 'normal';
+let title = null; let sel = 'iso'; let wave = 0; let bookSel = 'iwashi'; let gift = null; let sureWipe = false; let sureGo = false; let ended = null; let from = 0; let mode = 'normal';
 const FIRST = 443; // はじめての1日の海。あじ→さば→ふぐ→たこ→えい と、1つずつ大きくなる
 const day = () => { const t = new Date(); return `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}`; };
 const daily = () => { const k = day(); return { key: k, sea: SEAS[seedOf('day', k) % SEAS.length].id, seed: seedOf('seed', k) % 100000, best: R.daily[k] ?? 0 }; };
@@ -37,14 +38,14 @@ function resize() {
   fitSprites(L.cell, dpr); backKey = ''; if (flag) { setFlag(flag.kind, flag.o); if (flag.kind === 'title') title = flag; } if (demos.length) startDemos();
 }
 function setFlag(kind, o = {}) { const c = makeFlag(L.vw, L.vh, dpr, kind, o); flag = { c, kind, o }; return flag; }
-function backdrop() { const d = G.d; const w = V.b?.env ?? d.world; const ph = phaseOf(d.n, d.n + d.casts); const key = `${d.sea}|${w.rocks.join()}|${ph}|${L.vw}x${L.vh}`; if (key !== backKey) { backKey = key; back = paintBack(L, dpr, w, d.sea, ph, w.boss); } return back; }
+function backdrop() { const d = G.d; const w = V.b?.env ?? d.world; const ph = phaseOf(d.n); const key = `${d.sea}|${w.rocks.join()}|${ph}|${L.vw}x${L.vh}`; if (key !== backKey) { backKey = key; back = paintBack(L, dpr, w, d.sea, ph, w.boss); } return back; }
 
 // ---- 画面 ----
 function show(name) { screen = name; document.body.dataset.screen = name; for (const [q, on] of [['#wall', name === 'play'], ['#top', name === 'play'], ['#open', name === 'title']]) $(q).hidden = !on; if (name !== 'play') { page.hidden = name === 'title'; } }
 function setLayer(k) { layer = k; if (k) document.body.dataset.dialog = k; else delete document.body.dataset.dialog; demos = []; sureWipe = false; drawPage(); }
 function drawPage() {
   const inGame = screen === 'play';
-  let html = ''; if (layer === 'book') html = pages.book(R, bookSel); else if (layer === 'how') html = pages.how(); else if (layer === 'menu' || layer === 'set') html = pages.settings(S, R, { sure: sureWipe, inGame }); else if (screen === 'harbour') html = pages.harbour(R, sel, { wave, daily: daily(), gift, cont: contDay() }); else if (screen === 'result') html = pages.result(ended.d, R, ended);
+  let html = ''; if (layer === 'book') html = pages.book(R, bookSel); else if (layer === 'how') html = pages.how(); else if (layer === 'menu' || layer === 'set') html = pages.settings(S, R, { sure: sureWipe, inGame }); else if (screen === 'harbour') html = pages.harbour(R, sel, { wave, daily: daily(), gift, cont: contDay(), sure: sureGo }); else if (screen === 'result') html = pages.result(ended.d, R, ended);
   page.hidden = !html; page.className = layer || screen; page.innerHTML = html; if (layer === 'how') startDemos();
   const nob = page.querySelector('.nobori.sel'); if (nob && nob.parentElement.scrollWidth > nob.parentElement.clientWidth + 4) nob.scrollIntoView({ inline: 'center', block: 'nearest' });
 }
@@ -52,7 +53,7 @@ function startDemos() { demos = [...page.querySelectorAll('[data-demo]')].map((c
 const contDay = () => { const d = load(); return d && !isOver(d) && d.n > 0 ? d : null; };
 function closeLayer() { if (!layer) return false; sound('page'); setLayer(''); if (screen === 'play') { page.hidden = true; panel(); } return true; }
 
-function toHarbour() { P.stopWatch(); ended = null; flag = null; setLayerQuiet(); show('harbour'); if (gift) sel = 'gift'; wave = Math.min(wave, pages.maxWave(R, sel)); drawPage(); }
+function toHarbour() { sureGo = false; P.stopWatch(); ended = null; flag = null; setLayerQuiet(); show('harbour'); if (gift) sel = 'gift'; wave = Math.min(wave, pages.maxWave(R, sel)); drawPage(); }
 const setLayerQuiet = () => { layer = ''; delete document.body.dataset.dialog; demos = []; };
 function begin(d, { first = false, kind = 'normal' } = {}) { setLayerQuiet(); page.hidden = true; mode = kind; show('play'); P.openDay(d, { first }); if (!d.kind) d.kind = kind; save(d); draw_(); }
 function draw_() { panel(); banner(); }
@@ -77,14 +78,15 @@ function over(d) {
 P.onPlay({ change(k) { if (screen !== 'play') return; if (k !== 'msg') panel(); banner(); }, record, save, over });
 
 // ---- 押す ----
-const share = () => { const d = ended.d; const url = `${location.href.split('#')[0].split('?')[0]}#${d.sea}-${d.seed}-${d.wave ?? 0}-${Math.floor(d.best)}`; const ok = () => { ended.copied = true; drawPage(); }; navigator.clipboard?.writeText(url).then(ok, () => fallback(url, ok)) ?? fallback(url, ok); };
+const HOME = 'https://stm28355-ux.github.io/reel-rewind/'; // ほかの所に置いた時も、送るリンクは公開のページを指す
+const share = () => { const d = ended.d; const here = /github\.io$|^localhost$/.test(location.hostname) ? location.href.split('#')[0].split('?')[0] : HOME; const url = `${here}#${d.sea}-${d.seed}-${d.wave ?? 0}-${Math.floor(d.best)}`; const ok = () => { ended.copied = true; drawPage(); }; navigator.clipboard?.writeText(url).then(ok, () => fallback(url, ok)) ?? fallback(url, ok); };
 const fallback = (t, ok) => { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); try { document.execCommand('copy'); } catch { /* 写せない */ } a.remove(); ok(); };
 const readGift = () => { const m = /^#([a-z]+)-(\d+)-(\d)-(\d+)$/.exec(location.hash); if (m && seaOf(m[1])) { gift = { sea: m[1], seed: +m[2], wave: Math.min(4, +m[3]), score: +m[4] }; } };
 const ACT = {
   open: () => { if (!lifting) start(); }, book: () => { sound('page'); setLayer(layer === 'book' ? '' : 'book'); }, how: () => { sound('page'); setLayer('how'); }, menu: () => { sound('page'); setLayer('menu'); }, set: () => { sound('page'); setLayer('set'); }, close: closeLayer,
   land: () => P.landNow(), rewind: () => { if (!P.rewind()) sound('no'); }, wait: () => P.push('W'), hint: () => P.guide(), master: () => (G.master ? P.watch() : sound('no')), renew: () => P.renewSea(), throwback: () => { sound('splash'); P.choose(null); }, stopwatch: () => P.stopWatch(),
-  charm: (b) => { sound('press'); pickCharm(+b.dataset.i); }, swap: (b) => P.choose(+b.dataset.i), drop: () => { const i = askDrop(); if (i != null) P.dropCharm(i); }, x: () => {},
-  sea: (b) => { sound('page'); sel = b.dataset.id; wave = 0; drawPage(); }, wave: (b) => { sound('press'); wave = Math.max(0, Math.min(pages.maxWave(R, sel), wave + +b.dataset.d)); drawPage(); }, go: () => { sound('flag'); go(); }, cont: () => { sound('flag'); const d = load(); begin(d, { kind: d.kind }); },
+  hour: () => { sound('press'); clearPick(); V.info = V.info === 'h' ? null : 'h'; panel(); }, charm: (b) => { sound('press'); pickCharm(+b.dataset.i); }, swap: (b) => P.choose(+b.dataset.i), drop: () => { const i = askDrop(); if (i != null) P.dropCharm(i); }, x: () => {},
+  sea: (b) => { sound('page'); sel = b.dataset.id; wave = 0; sureGo = false; drawPage(); }, wave: (b) => { sound('press'); wave = Math.max(0, Math.min(pages.maxWave(R, sel), wave + +b.dataset.d)); drawPage(); }, go: () => { if (contDay() && !sureGo) { sureGo = true; sound('no'); drawPage(); return; } sureGo = false; sound('flag'); go(); }, cont: () => { sound('flag'); const d = load(); begin(d, { kind: d.kind }); },
   fish: (b) => { sound('press'); bookSel = b.dataset.id; const st = page.querySelector('.depth').scrollTop; drawPage(); page.querySelector('.depth').scrollTop = st; },
   tohome: () => { sound('page'); if (screen === 'result') flag = null; toHarbour(); }, again: () => { const d = ended.d; flag = null; sel = d.sea; wave = d.wave ?? 0; sound('flag'); begin(newDay(d.sea, Math.floor(Math.random() * 100000), d.wave ?? 0)); }, share,
   mute: () => { S.mute = !S.mute; setAudio(S); saveSettings(S); drawPage(); }, pace: () => { const l = [1, 1.6, 2.4]; S.pace = l[(l.indexOf(S.pace ?? 1) + 1) % 3]; P.setPace(S.pace); saveSettings(S); sound('press'); drawPage(); }, log: () => exportPlaylog(),
@@ -155,6 +157,6 @@ scene('設定', '遊んでいる途中の設定', () => { R.counts = { cast: 123
 // ---- 起動 ----
 await Promise.all([loadSprites(), ...['40px "Potta One"', '700 16px "MPLUS R"'].map((f) => document.fonts.load(f, 'えびで主を釣る123').catch(() => 0))]);
 setAudio(S); P.setPace(S.pace ?? 1); startPlaylog(); resize(); readGift();
-if (TEST) { window.__scenes = Object.fromEntries(Object.entries(SCENES).map(([k, v]) => [k, v.note])); window.__game = { V, G, P, get R() { return R; }, get screen() { return screen; }, begin, over, newDay, mid, rulesOf, refresh }; }
+if (TEST) { window.__scenes = Object.entries(SCENES).map(([name, v]) => ({ name, note: v.note })); window.__busy = P.waiting; window.__game = { V, G, P, get lifting() { return lifting; }, frame(n) { const a = performance.now(); for (let i = 0; i < n; i++) { g.drawImage(backdrop(), 0, 0, L.vw, L.vh); drawSea(g, V, T + i * 16); } g.getImageData(0, 0, 1, 1); return (performance.now() - a) / n; }, get R() { return R; }, get screen() { return screen; }, begin, over, newDay, mid, rulesOf, refresh }; }
 if (SCENE && SCENES[SCENE]) SCENES[SCENE].setup(); else toTitle();
 window.__ready = true;

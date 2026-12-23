@@ -11,7 +11,7 @@ export function layout(vw, vh) {
   }
   const sky = Math.round(Math.max(48, Math.min(150, vh * 0.145)));
   const least = vh < 460 ? 330 : 344;
-  const cell = Math.floor(Math.min((vh - sky - Math.max(8, vh * 0.02)) / H, (vw - least - 16) / W));
+  const cell = Math.floor(Math.min((vh - sky - Math.max(8, vh * 0.02)) / H, (vw - least - 34) / W));
   const wallW = Math.round(Math.max(least, Math.min(vw * 0.44, vw - cell * W - Math.max(16, cell * 0.7))));
   const x0 = Math.round(wallW + (vw - wallW - cell * W) / 2);
   return { vw, vh, stack, sky, cell, x0, y0: sky, sea: { x: wallW, w: vw - wallW, bottom: vh }, wall: { x: 0, y: sky, w: wallW, h: vh - sky }, small: vh < 460 };

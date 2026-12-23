@@ -13,7 +13,7 @@ const rec = (R, id) => R.seas[id] ?? { best: 0, clear: -1, days: 0 };
 export const openSea = (R, i) => i === 0 || SEAS[i - 1].boss.filter((b) => R.boss[b.id]).length >= 2;
 export const maxWave = (R, id) => Math.min(MAXWAVE, rec(R, id).clear + 1);
 
-export function harbour(R, sel, { wave = 0, daily, gift = null, cont = null }) {
+export function harbour(R, sel, { wave = 0, daily, gift = null, cont = null, sure = false }) {
   const nob = (id, name, i, locked, extra = '', pic = '') => `<button class="nobori n${i} ${sel === id ? 'sel' : ''} ${locked ? 'lock' : ''}" data-act="sea" data-id="${id}"><i class="pole"></i><span class="cloth"><b>${name}</b>${pic ? icon(pic) : ''}${extra}</span></button>`;
   const flags = SEAS.map((s, i) => nob(s.id, s.name, i, !openSea(R, i), `<u>${s.boss.map((b) => `<i class="${R.boss[b.id] ? 'on' : ''}"></i>`).join('')}</u>`, s.boss[2].id)).join('') + nob('daily', 'きょうの海', 5, false, '<u class="d">日</u>', 'tai') + (gift ? nob('gift', 'とどいた海', 6, false, '<u class="d">文</u>', 'boat') : '');
   const dl = sel === 'daily'; const gf = sel === 'gift'; const def = seaOf(dl ? daily.sea : gf ? gift.sea : sel); const i = SEAS.indexOf(def); const locked = !dl && !gf && !openSea(R, i); const r = rec(R, def.id); const wv = dl ? 0 : gf ? gift.wave : wave; const mx = maxWave(R, def.id);
@@ -21,7 +21,7 @@ export function harbour(R, sel, { wave = 0, daily, gift = null, cont = null }) {
   <div class="row">${flags}</div>
   <div class="deck"><div class="txt"><h2>${dl ? `きょうの海（${def.name}）` : gf ? `とどいた海（${def.name}）` : def.name}</h2><p>${def.rule}</p><p class="sub">${dl ? `みんな同じ海。きょうの最高 ${daily.best ? `${kg(daily.best)}kg` : 'まだ'}` : gf ? `相手の最高 ${kg(gift.score)}kg を こえよう` : `最高 ${r.best ? `${kg(r.best)}kg` : 'まだ'}　${r.days}日`}</p></div>
   <div class="bs">${def.boss.map((b) => `<div class="${R.boss[b.id] ? 'on' : ''}">${icon(b.id)}<b>${kg(needOf(b.need, wv))}kg</b><small>${GIFT[b.gift].name}</small></div>`).join('')}</div>
-  <div class="go">${locked ? `<p class="lk">「${SEAS[i - 1].name}」で 主を2匹釣ると、出られる</p>` : `${!dl && !gf && mx > 0 ? `<div class="wv"><button data-act="wave" data-d="-1" class="${wave <= 0 ? 'dim' : ''}">－</button><p>波の高さ <b>${wave}</b><small>主が ${8 ** wave}倍 重い物を好む</small></p><button data-act="wave" data-d="1" class="${wave >= mx ? 'dim' : ''}">＋</button></div>` : ''}<button class="uki" data-act="go"><b>出る</b></button>`}${cont ? `<button class="ct" data-act="cont">つづき<small>${seaOf(cont.sea).name}　のこり${cont.casts}投</small></button>` : ''}</div></div></div>`;
+  <div class="go">${locked ? `<p class="lk">「${SEAS[i - 1].name}」で 主を2匹釣ると、出られる</p>` : `${!dl && !gf && mx > 0 ? `<div class="wv"><button data-act="wave" data-d="-1" class="${wave <= 0 ? 'dim' : ''}">－</button><p>波の高さ <b>${wave}</b><small>主が ${8 ** wave}倍 重い物を好む</small></p><button data-act="wave" data-d="1" class="${wave >= mx ? 'dim' : ''}">＋</button></div>` : ''}${sure ? '<p class="lk">つづきの日は、なくなる。もう一度押すと出る</p>' : ''}<button class="uki" data-act="go"><b>出る</b></button>`}${cont ? `<button class="ct" data-act="cont">つづき<small>${seaOf(cont.sea).name}　のこり${cont.casts}投</small></button>` : ''}</div></div></div>`;
 }
 
 export function book(R, sel) {

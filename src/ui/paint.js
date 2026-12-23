@@ -19,7 +19,6 @@ export const SKY = [
   { a: '#ff9f5a', b: '#e8372c', sun: '#ffe14f', wall: '#3a2f74' },
   { a: '#3a3f8f', b: '#232a66', sun: '#ffe9a8', wall: '#1d2654' },
 ];
-export const phaseOf = (n, total) => Math.min(3, Math.floor((n / Math.max(1, total)) * 4));
 
 const wave = (g, x0, x1, y, a, l, ph = 0) => { g.moveTo(x0, y + Math.sin(ph) * a); for (let x = x0; x <= x1 + 8; x += 8) g.lineTo(x, y + Math.sin(ph + (x - x0) / l) * a); };
 export function rays(g, x, y, r, c1, c2, n = 18, rot = 0) {

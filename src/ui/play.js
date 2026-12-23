@@ -5,6 +5,7 @@ import { POWER } from '../core/rod.js';
 import { BOSS, GIFT } from '../core/seas.js';
 import { rulesOf, land, fit, isOver, refresh, drop, digits, won } from '../core/game.js';
 import { search } from '../core/bot.js';
+import { HOURS, TIMES, hourOf, phaseOf } from '../core/hours.js';
 import { cx, cy } from './layout.js';
 import { splash, hookAt, tipLen } from './view.js';
 import { LEN } from './sprites.js';
@@ -14,12 +15,16 @@ import { note } from './playlog.js';
 
 export const V = { mode: 'idle', fx: [], k: 1, a: null, b: null, show: null, boatX: 4, aimX: 4, L: null, shake: 0, dir: 1 };
 export const G = { d: null, P: null, st: [], moves: '', prev: null, pending: null, master: null, msg: null, first: false };
+// 倍率が足された わけ
+const WHY = { top: '水面', bottom: '底', rock: '岩', straight: 'まっすぐ', wait: '待ち', big: '大物', combo: '続けて', jump: '3つ上', blood: 'におい', deep: '深い', same: '同じ大きさ' };
 let hooks = { change() {}, over() {}, record() {}, save() {} };
 export const onPlay = (h) => { hooks = { ...hooks, ...h }; };
 
+const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 let segs = []; let seg = null; let queue = []; let target = null; let holding = false; let timers = []; let speed = 1;
 const later = (ms, fn) => timers.push({ ms, fn });
 export const busy = () => !!seg || !!V.back || segs.length > 0 || timers.length > 0;
+export const waiting = () => busy() || queue.length > 0 || !!target;
 export const setPace = (x) => { speed = x; };
 export const cur = () => G.st.at(-1);
 
@@ -34,11 +39,11 @@ export function aim() {
   hooks.change();
 }
 export const validX = (x) => { const h = G.d.world.holes; const q = Math.max(0, Math.min(W - 1, x)); return h ? h.reduce((a, b) => (Math.abs(b - q) < Math.abs(a - q) ? b : a)) : q; };
-export function setAim(x) { const q = validX(x); if (q === V.aimX) return; V.aimX = q; sound('tick'); idle(cast(G.d.world, q, G.P)); }
+export function setAim(x) { const q = validX(x); if (q === V.aimX) return; G.sure = false; V.aimX = q; sound('tick'); idle(cast(G.d.world, q, G.P)); }
 
 // ---- 動かす ----
 export function throwIn() {
-  if (V.mode !== 'aim' || busy()) return; G.msg = null;
+  if (V.mode !== 'aim' || busy()) return; G.msg = null; G.sure = false;
   G.st = [cast(G.d.world, V.aimX, G.P)]; G.moves = ''; V.mode = 'fish'; idle(G.st[0]); sound('throw'); splash(V, cx(V.L, V.aimX), V.L.sky, 8, ['#fffdf4', '#8fdcff']); note('盤', `投げる:${V.aimX}`); hooks.change();
 }
 export function push(m) { if (V.mode === 'aim') { if (m === 'L' || m === 'R') setAim(nextCol(m === 'L' ? -1 : 1)); else if (m === 'D') { throwIn(); queue.push('D'); } return; } if (V.mode === 'fish' && queue.length < 2) { target = null; queue.push(m); } }
@@ -46,7 +51,7 @@ const nextCol = (d) => { const h = G.d.world.holes; if (!h) return V.aimX + d; c
 
 function doMove(m) {
   const s = cur(); const n = step(s, m, G.P);
-  if (!n) { const r = why(s, m, G.P); target = null; queue = []; say(r === '糸が足りない' ? '糸がない。「上げる」か「巻く」' : r === '岩' ? '岩は通れない' : r === '自分の糸' ? '自分の糸は、またげない' : r === '主' ? '主のとなりまで行けばいい' : r === '魚がどかない' ? '大きすぎる魚は、どかせない' : r === '氷' ? '氷の穴から投げる' : r, 'bad'); sound('no'); V.squash = -0.12; return false; }
+  if (!n) { const r = why(s, m, G.P); target = null; queue = []; say(r === '糸が足りない' ? '糸がない。「上げる」か「巻く」' : r === '岩' ? '岩は通れない' : r === '自分の糸' ? '自分の糸は、またげない' : r === '主' ? '主のとなりまで行けばいい' : r === '魚がどかない' ? '大きすぎる魚は、どかせない' : r === '氷' ? '氷の穴から投げる' : r === '海の外' ? 'そこから先は、海の外' : r, 'bad'); sound('no'); V.squash = -0.12; return false; }
   G.st.push(n); G.moves += m; G.msg = null; V.ghost = V.ghost?.length > 2 && V.ghost[1].x === n.x && V.ghost[1].y === n.y ? V.ghost.slice(1) : null; run(s, n); return true;
 }
 function run(a, b) {
@@ -70,7 +75,7 @@ function tick(dt) {
     const e = g.e; const cut = 0.34;
     if (k < cut) V.lunge = { id: e.id, x: e.x, y: e.y, k: k / cut };
     else {
-      if (!g.hit) { g.hit = true; V.lunge = null; V.show.gone.add(e.id); V.show.tip = e.sp; V.show.size = e.loop ? 1 : FISH[e.sp].size; V.show.w = e.w; const p = spot(); const z = Math.min(1.7, 0.8 + V.b.bites * 0.09); V.fx.push({ k: 'burst', x: p.x, y: p.y, r: cell * (1 + FISH[e.sp].size * 0.13), a: Math.random(), c: ['#ffc81f', '#ff7a2a', '#e8372c'][Math.min(2, g.n - 1)], t: 0, d: 380 }, { k: 'text', x: p.x + cell * 0.1, y: p.y - cell * 0.75, text: mul(e.m), size: Math.max(20, cell * (0.46 + Math.min(0.5, e.m * 0.03)) * z), c: '#e8372c', t: 0, d: 850, a: -0.08, up: 34 }); if (e.loop) V.fx.push({ k: 'text', x: p.x, y: p.y + cell * 0.8, text: '生まれかわり', size: cell * 0.36, c: '#7a4bc4', t: -120, d: 1000 }); splash(V, p.x, p.y, 10 + g.n * 3, ['#fffdf4', '#ffc81f', '#8fdcff'], 1 + g.n * 0.12); V.shake = Math.min(14, 4 + g.n * 2.4 + FISH[e.sp].size); sound('bite', V.b.bites - (V.b.ev.filter((q) => q.k === 'bite').length - g.n)); hooks.change(); }
+      if (!g.hit) { g.hit = true; V.lunge = null; V.show.gone.add(e.id); V.show.tip = e.sp; V.show.size = e.loop ? 1 : FISH[e.sp].size; V.show.w = e.w; const p = spot(); const z = Math.min(1.7, 0.8 + V.b.bites * 0.09); V.fx.push({ k: 'burst', x: p.x, y: p.y, r: cell * (1 + FISH[e.sp].size * 0.13), a: Math.random(), c: ['#ffc81f', '#ff7a2a', '#e8372c'][Math.min(2, g.n - 1)], t: 0, d: 380 }, { k: 'text', x: p.x + cell * 0.1, y: p.y - cell * 0.75, text: mul(e.m), size: Math.max(20, cell * (0.46 + Math.min(0.5, e.m * 0.03)) * z), c: '#e8372c', t: 0, d: 850, a: -0.08, up: 34 }); const wy = e.why.filter((q) => WHY[q]).map((q) => WHY[q]).join('・'); if (wy) V.fx.push({ k: 'text', x: p.x, y: p.y + cell * 0.72, text: wy, size: Math.max(13, cell * 0.28), c: '#1c4fb0', t: -40, d: 900, up: -10 }); if (e.loop) V.fx.push({ k: 'text', x: p.x, y: p.y + cell * 0.8, text: '生まれかわり', size: cell * 0.36, c: '#7a4bc4', t: -120, d: 1000 }); splash(V, p.x, p.y, 10 + g.n * 3, ['#fffdf4', '#ffc81f', '#8fdcff'], 1 + g.n * 0.12); V.shake = Math.min(14, 4 + g.n * 2.4 + FISH[e.sp].size); sound('bite', V.b.bites - (V.b.ev.filter((q) => q.k === 'bite').length - g.n)); hooks.change(); }
       const q = (k - cut) / (1 - cut); V.squash = Math.sin(q * 9) * 0.3 * (1 - q);
     }
   }
@@ -142,7 +147,7 @@ function toPier(s, id, fn) {
   V.mode = 'land'; V.pull = -0.16; queue = []; target = null; sound('reel'); V.pick = null; hooks.change();
   V.fx.push({ k: 'fish', id, len, dir: 1, t: 0, d: 380, path: (k) => ({ x: p.x + (up.x - p.x) * k, y: p.y + (up.y - p.y) * k * k, r: -0.5 * k }) });
   later(380, () => { splash(V, up.x, L.sky, 26, ['#fffdf4', '#8fdcff', '#58b7e8'], 1.6); sound('splash'); const h = Math.min(L.sky * 0.9, 150); V.fx.push({ k: 'fish', id, len: len * 1.15, dir: 1, t: 0, d: 440, path: (k) => ({ x: up.x + (to.x - up.x) * k, y: up.y + (to.y - up.y) * k - Math.sin(k * Math.PI) * h, r: -0.5 - k * 5.8, s: 1 + Math.sin(k * 3.14) * 0.4 }) }); });
-  later(820, () => { V.shake = 16; V.pull = 0; sound('don', Math.log10(s.w)); V.fx.push({ k: 'burst', x: to.x, y: to.y, r: L.cell * 2, a: 0, c: '#ffc81f', t: 0, d: 600 }, { k: 'fish', id, len: len * 1.15, dir: 1, t: 0, d: 900, path: (k) => ({ x: to.x, y: to.y - Math.abs(Math.sin(k * 9)) * 16 * (1 - k), r: Math.sin(k * 14) * 0.14 * (1 - k), sq: k < 0.12 ? 0.4 : 0 }) }, { k: 'burst', x: mid.x, y: mid.y, r: L.sea.w * 0.5, a: 0.3, c: '#ffc81f', t: 0, d: 1000 }, { k: 'text', x: mid.x, y: mid.y, text: `${kg(s.w)}kg`, size: Math.min(L.sea.w * 0.19, L.cell * 2.1), c: '#e8372c', t: 0, d: 1500, a: -0.06, up: 8 }); if (s.w > G.d.best && G.d.n) V.fx.push({ k: 'text', x: mid.x, y: mid.y + L.cell * 1.7, text: 'きょうの最高！', size: Math.min(L.sea.w * 0.08, L.cell * 0.8), c: '#1c4fb0', t: -260, d: 1200, a: -0.06, up: 6 }); splash(V, to.x, to.y, 18, ['#ffc81f', '#fffdf4', '#e8372c'], 1.3); });
+  later(820, () => { V.shake = 16; V.pull = 0; sound('don', Math.log10(s.w)); V.fx.push({ k: 'burst', x: to.x, y: to.y, r: L.cell * 2, a: 0, c: '#ffc81f', t: 0, d: 600 }, { k: 'fish', id, len: len * 1.15, dir: 1, t: 0, d: 900, path: (k) => ({ x: to.x, y: to.y - Math.abs(Math.sin(k * 9)) * 16 * (1 - k), r: Math.sin(k * 14) * 0.14 * (1 - k), sq: k < 0.12 ? 0.4 : 0 }) }, { k: 'burst', x: mid.x, y: mid.y, r: L.sea.w * 0.5, a: 0.3, c: '#ffc81f', t: 0, d: 1000 }, { k: 'text', x: mid.x, y: mid.y, text: `${kg(s.w)}kg`, size: Math.min(L.sea.w * 0.19, L.cell * 2.1), c: '#e8372c', t: 0, d: 1500, a: -0.06, up: 8 }); if (s.caught) V.fx.push({ k: 'text', x: mid.x, y: mid.y + L.cell * 1.7, text: `主「${BOSS[s.caught].name}」！`, size: Math.min((L.sea.w * 0.82) / (BOSS[s.caught].name.length + 4), L.cell * 0.75), c: '#1c4fb0', t: -200, d: 1300, a: -0.06, up: 6 }); else if (s.w > G.d.best && G.d.n) V.fx.push({ k: 'text', x: mid.x, y: mid.y + L.cell * 1.7, text: 'きょうの最高！', size: Math.min(L.sea.w * 0.08, L.cell * 0.8), c: '#1c4fb0', t: -260, d: 1200, a: -0.06, up: 6 }); splash(V, to.x, to.y, 18, ['#ffc81f', '#fffdf4', '#e8372c'], 1.3); });
   later(1750, fn);
 }
 function bossLand(s) { const id = s.caught; later(200, () => toPier(s, id, () => commit({ s, moves: G.moves, x: G.st[0].x }, true, null))); }
@@ -151,17 +156,18 @@ export function choose(slot) { if (V.mode !== 'choose') return; const p = G.pend
 function commit({ s, moves, x }, take, slot) {
   const d0 = G.d; const f = fit(d0, s.tip); G.prev = { world: d0.world, P: G.P, w: s.w, x, moves }; const d = land(d0, s, { take, slot, moves, x }); G.d = d; G.master = null; const up = digits(d.best) - digits(d0.best); const P = s.caught ? null : POWER[s.tip]; const lv = d.rod.find((r) => r.id === s.tip)?.lv;
   V.newest = s.caught || !take ? null : s.tip; if (V.newest) sound('charm');
-  const line = up > 0 ? `　最高がけた上がり、糸 +${up}！` : '';
+  const line = up > 0 ? `　けたが上がって 糸 +${up}！` : '';
   say(s.caught ? `主「${BOSS[s.caught].name}」を釣った！ 宝：${GIFT[BOSS[s.caught].gift].name}${line}` : !take ? (f === 'max' ? `「${P.name}」は、もう一番上${line}` : `海に返した${line}`) : f === 'lv' ? `「${P.name}」が ${lv}だんになった${line}` : `「${P.name}」が竿に付いた${line}`, 'good');
   hooks.record(s, d0); hooks.save(d);
-  if (isOver(d)) { V.mode = 'land'; hooks.change(); later(1300, () => hooks.over(d)); } else { const keep = G.msg; aim(); G.msg = keep; for (const q of d.world.fish) if (q.fresh) V.fx.push({ k: 'ring', x: cx(V.L, q.x), y: cy(V.L, q.y), r: V.L.cell * 0.7, c: '#fffdf4', t: 0, d: 700 }); hooks.change(); }
+  if (isOver(d)) { V.mode = 'land'; hooks.change(); later(1300, () => hooks.over(d)); } else { const keep = G.msg; aim(); G.msg = keep; for (const q of d.world.fish) if (q.fresh) V.fx.push({ k: 'ring', x: cx(V.L, q.x), y: cy(V.L, q.y), r: V.L.cell * 0.7, c: '#fffdf4', t: 0, d: 700 }); if (phaseOf(d.n) !== phaseOf(d0.n)) newHour(d); hooks.change(); }
   thinkMaster();
 }
-export function renewSea() { if (V.mode !== 'aim' || busy() || G.d.casts <= 1) return; G.d = refresh(G.d); hooks.save(G.d); sound('flow'); aim(); say('潮が動いて、魚がすっかり入れかわった', 'info'); for (const q of G.d.world.fish) V.fx.push({ k: 'ring', x: cx(V.L, q.x), y: cy(V.L, q.y), r: V.L.cell * 0.8, c: '#fffdf4', t: -q.x * 40, d: 600 }); hooks.change(); }
+function newHour(d) { const { L } = V; const h = HOURS[hourOf(d)]; const x = L.sea.x + L.sea.w / 2; const y = L.sky + L.cell * 2.6; V.fx.push({ k: 'burst', x, y, r: L.sea.w * 0.46, a: 0, c: '#ffc81f', t: -200, d: 1500 }, { k: 'text', x, y, text: `${TIMES[phaseOf(d.n)]}　${h.name}`, size: Math.min((L.sea.w * 0.84) / (h.name.length + 2), L.cell * 1.2), c: '#1c4fb0', t: -200, d: 2600, up: 4 }, { k: 'text', x, y: y + L.cell * 1.25, text: h.short, size: Math.min((L.sea.w * 0.92) / h.short.length, L.cell * 0.46), c: '#e8372c', t: -350, d: 2500, up: 4 }); sound('hour'); }
+export function renewSea() { if (V.mode !== 'aim' || busy() || G.d.casts <= 1) return; if (!G.sure) { say('海の魚を 全部入れかえる。投げを1回使う。よければ もう一度', 'info'); sound('no'); G.sure = true; hooks.change(); return; } G.d = refresh(G.d); hooks.save(G.d); sound('flow'); const p0 = phaseOf(G.d.n - 1); aim(); say('潮が動いて、魚がすっかり入れかわった', 'info'); if (phaseOf(G.d.n) !== p0) newHour(G.d); for (const q of G.d.world.fish) V.fx.push({ k: 'ring', x: cx(V.L, q.x), y: cy(V.L, q.y), r: V.L.cell * 0.8, c: '#fffdf4', t: -q.x * 40, d: 600 }); hooks.change(); }
 export function dropCharm(i) { if (V.mode !== 'aim' || busy()) return; const r = G.d.rod[i]; G.d = drop(G.d, i); hooks.save(G.d); say(`「${POWER[r.id].name}」を外した`, 'info'); sound('no'); aim(); hooks.change(); }
 export const canStop = () => G.d && won(G.d);
 
-export function say(text, kind = 'info') { G.msg = { text, kind }; hooks.change('msg'); }
+export function say(text, kind = 'info') { G.sure = false; G.msg = { text, kind }; hooks.change('msg'); }
 
 // ---- 見立て（次に食いつくまでの道）と、師匠の一投 ----
 export function guide(quiet = false) {
@@ -194,6 +200,6 @@ export function update(dt0) {
   }
   if (G.first && G.d.n === 0 && V.mode === 'fish' && !busy() && !queue.length && !target && !V.ghost && G.led !== cur() && cur().bites < 5) { G.led = cur(); guide(true); }
   if (!seg && V.squash) V.squash *= Math.exp(-dt * 0.02);
-  V.boatX += (V.aimX - V.boatX) * (1 - Math.exp(-dt * 0.012)); V.shake *= Math.exp(-dt * 0.009); if (V.shake < 0.3) V.shake = 0;
+  V.boatX += (V.aimX - V.boatX) * (1 - Math.exp(-dt * 0.012)); V.shake *= CALM ? 0 : Math.exp(-dt * 0.009); if (V.shake < 0.3) V.shake = 0;
 }
 export { H, LEN };

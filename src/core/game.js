@@ -4,6 +4,7 @@ import { rules } from './rod.js';
 import { makeSea, after, renew } from './sea.js';
 import { seaOf, GIFT, BOSS } from './seas.js';
 import { cast, step } from './sim.js';
+import { HOURS, hourOf, makeHours } from './hours.js';
 
 export const SAVE_VERSION = 1;
 export const SLOTS = 4;
@@ -15,13 +16,14 @@ export const MAXWAVE = 4;
 export const needOf = (need, wave) => need * WAVE ** wave;
 export function newDay(seaId, seed, wave = 0) {
   const def0 = seaOf(seaId); const def = { ...def0, boss: def0.boss.map((b) => ({ ...b, need: needOf(b.need, wave) })) };
-  return { v: SAVE_VERSION, sea: seaId, seed, wave, world: makeSea(seed, def), rod: [], slots: SLOTS, casts: def.casts, n: 0, best: 0, total: 0, gifts: [], caught: [], log: [], hist: [] };
+  return { v: SAVE_VERSION, sea: seaId, seed, wave, hours: makeHours(seaId, seed), world: makeSea(seed, def), rod: [], slots: SLOTS, casts: def.casts, n: 0, best: 0, total: 0, gifts: [], caught: [], log: [], hist: [] };
 }
 // 一投の重さのけたが上がるたびに、糸が1のびる（1,000 kg から）
 export const digits = (w) => Math.max(0, Math.floor(Math.log10(Math.max(1, w)) + 1e-9) - 2);
 export function rulesOf(d) {
   const P = rules(d.rod);
   for (const g of d.gifts) GIFT[g].p(P);
+  const h = hourOf(d); if (h) HOURS[h].p(P);
   P.line += digits(d.best) + (d.wave ?? 0);
   return P;
 }
