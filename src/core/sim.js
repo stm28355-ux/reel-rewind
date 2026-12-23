@@ -70,7 +70,7 @@ export function step(s0, mv, P) {
   s.dir = mv;
   const env = s0.env;
   const dist = (a, b, c, d) => far(env, a, b, c, d);
-  const fish = s0.fish.map((f) => ({ ...f, on: 0 }));
+  const fish = s0.fish.map((f) => ({ ...f, on: 0, wall: 0 })); // on … 0 泳ぐ／1 えさへ来る／2 逃げる／3 気づいたが近づけない　wall … 糸にさえぎられた
   const g = grid(s, fish);
   const smell = s.blood > 0;
   if (s.blood > 0) s.blood -= 1;
@@ -141,9 +141,10 @@ export function step(s0, mv, P) {
       for (let k = 0; k < F.speed && fish[i]; k++) {
         if (dist(f.x, f.y, s.x, s.y) <= (P.reach ?? 1)) { bite(i); break; }
         if (F.move === 's' && F.see <= 2) break; // 穴・底の魚は動かない
-        chase(f, i);
+        if (!k) f.wall = roped(f); chase(f, i);
       }
       if (fish[i] && dist(f.x, f.y, s.x, s.y) <= (P.reach ?? 1) && F.speed > 1) bite(i);
+      if (fish[i] && dist(f.x, f.y, s.x, s.y) >= d0) f.on = 3; // 岩・糸・ほかの魚にじゃまされて、近づけなかった
       continue;
     }
     if (F.flee && s.size > 0 && eats(s.size, F.size) && d0 <= 3 && flee(f, i)) { f.on = 2; continue; }
@@ -164,6 +165,8 @@ export function step(s0, mv, P) {
     g[at(f.x, f.y)] = 0; f.x = x; f.y = y; g[c] = i + 1;
     return true;
   }
+  // えさへまっすぐ行く次のマスに、糸があるか
+  function roped(f) { const ax = gapX(env, f.x, s.x); const ay = s.y - f.y; const [mx, my] = Math.abs(ax) >= Math.abs(ay) ? [Math.sign(ax), 0] : [0, Math.sign(ay)]; const x = wrapX(env, f.x + mx); return inside(x, f.y + my) && g[at(x, f.y + my)] === -2 ? 1 : 0; }
   function chase(f, i) {
     const ax = gapX(env, f.x, s.x); const ay = s.y - f.y;
     const hx = Math.sign(ax); const hy = Math.sign(ay);
@@ -193,7 +196,7 @@ export function step(s0, mv, P) {
   }
 
   // 魚も海流に1マス流される（夢中の魚は流されない）
-  if (env.flow) for (const i of order) { const f = fish[i]; if (!f || f.on === 1) continue; const d = env.flow[at(f.x, f.y)]; if (d && !(f.x === s.x && f.y === s.y)) go(f, i, f.x + DIRS[d][0], f.y + DIRS[d][1], false); }
+  if (env.flow) for (const i of order) { const f = fish[i]; if (!f || f.on === 1 || f.on === 3) continue; const d = env.flow[at(f.x, f.y)]; if (d && !(f.x === s.x && f.y === s.y)) go(f, i, f.x + DIRS[d][0], f.y + DIRS[d][1], false); }
   s.fish = fish.filter(Boolean);
   // 主：となりまで持っていくと、重さが足りていれば食いつく
   const b = s.boss.find((q) => !q.done && dist(q.x, q.y, s.x, s.y) === 1);
@@ -202,7 +205,7 @@ export function step(s0, mv, P) {
   }
   return s;
 }
-const nearRock = (s) => !!s.rock[at(s.x, s.y)] || [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([a, b]) => { const x = wrapX(s.env, s.x + a); return inside(x, s.y + b) && s.rock[at(x, s.y + b)]; });
+export const nearRock = (s) => !!s.rock[at(s.x, s.y)] || [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([a, b]) => { const x = wrapX(s.env, s.x + a); return inside(x, s.y + b) && s.rock[at(x, s.y + b)]; });
 
 export function play(sea, x, moves, P) {
   let s = cast(sea, x, P); const all = [s];

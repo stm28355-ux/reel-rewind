@@ -16,6 +16,12 @@ function worth(s, P) {
   if (s.size >= 7 && !P.loop) v -= 1; // もう食いつく魚がいない
   return v;
 }
+// 今の重さで食いつく主のうち、のこりの糸で届く一番重い主への道（なければ null）
+export function toBoss(s, P) {
+  const list = s.boss.filter((b) => !b.done && s.w >= b.need && far(s.env, b.x, b.y, s.x, s.y) - 1 <= s.line + W).sort((a, b) => b.need - a.need);
+  for (const b of list) { const n = search(s.env, P, { width: 40, from: s, goal: b.id, maxT: 24 }).boss[b.id]; if (n) return n; }
+  return null;
+}
 const key = (s) => `${s.x},${s.y},${s.size},${s.line},${s.fish.length},${Math.round(s.w)}`;
 
 // 一番重い1投と、魚ごとに一番重い終わり方、主を釣れる終わり方を返す

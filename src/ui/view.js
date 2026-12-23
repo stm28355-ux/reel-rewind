@@ -1,5 +1,5 @@
 // 海の場面を描く。V … 画面の今（main.js が持つ）。決まりは持たない：出すのは、心臓部の state をつないだ物だけ。
-import { W, H, bites, eats, far, at, DIRS } from '../core/sim.js';
+import { W, H, bites, eats, far, at, nearRock, DIRS } from '../core/sim.js';
 import { FISH, WEIGHT } from '../core/fish.js';
 import { GIFT, BOSS } from '../core/seas.js';
 import { cx, cy } from './layout.js';
@@ -51,8 +51,9 @@ export function drawSea(g, V, t) {
   if (sea.flow) flows(g, L, sea.flow, t);
   if (sea.wrap) swirl(g, L, t);
   if (sea.deep) for (const [y, m] of [[3, '+0.5'], [6, '+1']]) { const yy = L.y0 + y * cell; g.strokeStyle = 'rgba(255,253,244,.6)'; g.setLineDash([3, 9]); g.lineWidth = 2.4; g.beginPath(); g.moveTo(L.x0, yy); g.lineTo(L.x0 + W * cell, yy); g.stroke(); g.setLineDash([]); dyed(g, `倍率 ${m}`, L.x0 + W * cell - 4, yy + cell * 0.2, Math.max(12, cell * 0.25), KI, { align: 'right' }); }
-  // マスの目印
-  g.fillStyle = 'rgba(255,253,244,.3)'; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!s.rock[at(x, y)]) { g.beginPath(); g.arc(cx(L, x), cy(L, y), Math.max(1.3, cell * 0.035), 0, 7); g.fill(); }
+  // マスの目印。竿の力・潮どきで倍率が足される場所（水面・底・岩のとなり）は、金の点
+  const gold = (x, y) => (P.on.top && y <= 1) || (P.on.bottom && y >= H - 3) || (P.on.rock && nearRock({ x, y, rock: s.rock, env: sea }));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!s.rock[at(x, y)]) { const on = gold(x, y); if (on) { g.fillStyle = 'rgba(26,31,61,.5)'; g.beginPath(); g.arc(cx(L, x), cy(L, y), cell * 0.085, 0, 7); g.fill(); } g.fillStyle = on ? KI : 'rgba(255,253,244,.3)'; g.beginPath(); g.arc(cx(L, x), cy(L, y), on ? cell * 0.058 : Math.max(1.3, cell * 0.035), 0, 7); g.fill(); }
   // 主
   const gone = V.mode === 'land' ? s.caught : null; for (const b of s.boss) if (!b.done && b.id !== gone) boss(g, V, b, t);
   // 見立ての道
@@ -73,7 +74,7 @@ export function drawSea(g, V, t) {
     const F = FISH[q.f.sp]; const x = cx(L, q.x); const y = cy(L, q.y); const kd = kindOf(F.size); const r = Math.max(6.5, cell * 0.135);
     if (q.on !== 1 && F.move !== 's' && !q.moving) { const vx = F.move === 'v' ? 0 : q.f.dx; const vy = F.move === 'h' ? 0 : q.f.dy; const an = Math.atan2(vy, vx); const d = cell * (0.44 + (vx && !vy ? LEN[F.size] * 0.16 : 0.04)); for (let i = 0; i < F.speed; i++) chevron(g, x + Math.cos(an) * (d + i * cell * 0.13), y + Math.sin(an) * (d + i * cell * 0.13), Math.max(3.2, cell * 0.075), an, NORI); }
     badge(g, x + cell * 0.3, y + cell * 0.31, r, F.size, kd);
-    if (q.on === 1 && fishing) dyed(g, '!', x - cell * 0.3, y - cell * 0.34 + Math.sin(t * 0.02) * 2, cell * 0.46, SHU);
+    if (q.on === 1 && fishing) dyed(g, '!', x - cell * 0.3, y - cell * 0.34 + Math.sin(t * 0.02) * 2, cell * 0.46, SHU); else if (q.on === 3 && fishing) dyed(g, '!', x - cell * 0.3, y - cell * 0.32, cell * 0.36, '#8a90a8'); // 灰色 … 気づいたが、来られない
   }
   if (V.mode !== 'aim' && V.mode !== 'land') hook(g, V, t);
   if (V.pick && live) { ring(g, cx(L, V.pick.x), cy(L, V.pick.y), cell * 0.52, NORI); }

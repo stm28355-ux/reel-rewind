@@ -7,6 +7,7 @@ import { BOSS } from '../src/core/seas.js';
 import { HOURS } from '../src/core/hours.js';
 import { art } from '../src/ui/art.js';
 import '../src/ui/boss-art.js';
+import { missing } from '../tools/glyphs.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
@@ -37,6 +38,10 @@ test('画面に開発の言葉が出ない', () => {
     const src = read(`src/ui/${f}`).split(/\r?\n/).map((l) => l.replace(/(^|\s)\/\/.*$/, '')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(src, bad, f);
   }
+});
+
+test('画面の字が、同梱の書体に全部ある（足りなければ tools/font.py で作り直すか、言いかえる）', () => {
+  for (const [w, m] of missing()) assert.deepEqual(m.map(([c, f]) => `${c}（${f}）`), [], w);
 });
 
 test('書体が3つと、その使用許諾がある', () => {

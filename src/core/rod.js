@@ -36,7 +36,7 @@ export const POWER = {
   hirame: D('底ねらい', 'mult', [3, 8, 15], (P, v) => add(P, 'bottom', v), (v) => `底の3だんで食われると 倍率 +${v}`),
   katsuo: D('一本づり', 'mult', [2, 4.5, 8], (P, v) => add(P, 'straight', v), (v) => `まっすぐ3マス進んで食われると 倍率 +${v}`),
   tako: D('待ちぶせ', 'mult', [2, 4, 6], (P, v) => add(P, 'wait', v), (v) => `待って食われると 倍率 +${v}`),
-  shachi: D('群れのかり', 'mult', [2.5, 5, 8], (P, v) => add(P, 'combo', v), (v) => `同じこまの2回目から 倍率 +${v}`),
+  shachi: D('群れのかり', 'mult', [2.5, 5, 8], (P, v) => add(P, 'combo', v), (v) => `一気食いの 2匹目から 倍率 +${v}`),
   maguro: D('大物ぐい', 'mult', [2.5, 5, 8], (P, v) => add(P, 'big', v), (v) => `大きさ5からに食われると 倍率 +${v}`),
   buri: D('出世', 'mult', [0.4, 0.8, 1.2], (P, v) => { P.rise += v; }, (v) => `食われるたび 倍率が ${v} ずつ上がる`),
 
@@ -52,7 +52,7 @@ export const POWER = {
 
   ankou: D('灯り', 'sea', [2, 3, 4], (P, v) => { P.light += v; P.mult += (v - 1) / 2; }, (v) => `魚が気づく広さ +${v}　倍率 +${(v - 1) / 2}`),
   same: D('血のにおい', 'sea', [1.5, 3.5, 6], (P, v) => { P.blood = 1; add(P, 'blood', v); }, (v) => `食うと 海じゅうの魚が気づく　次の倍率 +${v}`),
-  daiou: D('長いうで', 'sea', [2, 3, 4], (P, v) => { P.reach = Math.max(P.reach ?? 1, v); P.line += v; }, (v) => `${v}マスはなれた魚も食いつく　糸 +${v}`),
+  daiou: D('長いうで', 'sea', [2, 3, 4], (P, v) => { P.reach = Math.max(P.reach ?? 1, v); P.line += v; }, (v) => `${v}マス先の魚も、岩ごしに食いつく　糸 +${v}`),
   anago: D('岩ぬけ', 'sea', [1, 2.5, 4.5], (P, v) => { P.rock = true; add(P, 'rock', v); }, (v) => `岩を通れる　岩のとなりで食われると 倍率 +${v}`),
 };
 

@@ -51,9 +51,9 @@ export const settings = (S, R, { sure = false, inGame = false } = {}) => `<div c
 
 export function result(d, R, { best, copied = false, goal = 0, opened = null } = {}) {
   const def = seaOf(d.sea); const win = won(d); const n = def.boss.filter((b) => d.caught.includes(b.id)).length; const mx = Math.max(...d.hist.map((h) => h.w), 1); const lg = (w) => Math.max(6, (Math.log10(w + 1) / Math.log10(mx + 1)) * 100);
-  return `<div class="rs"><h1>${win ? '大漁！ 主を3匹そろえた' : n ? `主を${n}匹 釣った` : 'きょうは、ここまで'}</h1>
+  return `<div class="rs"><h1>${n >= 3 ? '大漁！ 主を3匹そろえた' : win ? '大漁！ 一番の主を釣った' : n ? `主を${n}匹 釣った` : 'きょうは、ここまで'}</h1>
   <p class="big"><b>${kg(d.best)}</b><i>kg</i>${best ? '<em>最高記録</em>' : ''}${goal ? `<em class="${d.best > goal ? '' : 'no'}">${d.best > goal ? '相手をこえた' : `相手は ${kg(goal)}kg`}</em>` : ''}</p>
-  <div class="bars">${d.hist.map((h) => `<div class="${h.w === d.best ? 'top' : ''} ${h.boss ? 'bo' : ''}"><i style="height:${lg(h.w)}%"></i>${icon(h.sp)}</div>`).join('')}</div>
+  <div class="bars">${d.hist.map((h) => `<div class="${h.w === d.best ? 'top' : ''} ${h.boss ? 'bo' : ''}"><i style="--h:${lg(h.w)}"></i>${icon(h.sp)}</div>`).join('')}</div>
   <div class="bs">${def.boss.map((b) => `<div class="${d.caught.includes(b.id) ? 'on' : 'off'}">${icon(b.id)}<b>${kg(needOf(b.need, d.wave))}kg</b></div>`).join('')}</div>
   <div class="rd">${d.rod.map((r) => `<span class="k-${POWER[r.id].kind}">${icon(r.id)}${POWER[r.id].name}${dan(r.lv)}</span>`).join('')}</div>
   ${opened ? `<p class="new">${opened}</p>` : ''}

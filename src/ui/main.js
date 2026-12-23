@@ -5,7 +5,7 @@ import { SEAS, seaOf, BOSS } from '../core/seas.js';
 import { FISH } from '../core/fish.js';
 import { playDay } from '../core/player.js';
 import { search } from '../core/bot.js';
-import { cast, step } from '../core/sim.js';
+import { cast, step, play as playSea } from '../core/sim.js';
 import { seedOf } from '../core/rng.js';
 import { layout } from './layout.js';
 import { phaseOf } from '../core/hours.js';
@@ -76,7 +76,7 @@ function over(d) {
   const i = SEAS.findIndex((x) => x.id === d.sea); const nx = SEAS[i + 1]; const was = nx && SEAS[i].boss.filter((b) => R.boss[b.id] && !d.caught.includes(b.id)).length >= 2; const opened = won(d) && pages.maxWave(R, d.sea) === (d.wave ?? 0) + 1 ? `「${seaOf(d.sea).name}」の 波の高さ ${(d.wave ?? 0) + 1} に出られる！` : nx && !was && pages.openSea(R, i + 1) ? `「${nx.name}」に出られるようになった！` : null;
   ended = { d, best, goal: d.kind === 'gift' ? gift?.score : 0, opened }; setFlag('result', { win: won(d) }); lift = 1; lifting = false; sound('flag'); show('result'); drawPage(); setTimeout(() => sound('end'), 500);
 }
-P.onPlay({ change(k) { if (screen !== 'play') return; if (k !== 'msg') panel(); banner(); }, record, save, over });
+P.onPlay({ change(k) { if (screen !== 'play') return; if (k !== 'msg') panel(); banner(); }, record, save, over, first(k) { if (R.tips?.[k]) return false; R.tips = { ...R.tips, [k]: 1 }; keepRec(); return true; } });
 
 // ---- 押す ----
 const HOME = 'https://stm28355-ux.github.io/reel-rewind/'; // ほかの所に置いた時も、送るリンクは公開のページを指す
@@ -85,7 +85,7 @@ const fallback = (t, ok) => { const a = document.createElement('textarea'); a.va
 const readGift = () => { const m = /^#([a-z]+)-(\d+)-(\d)-(\d+)$/.exec(location.hash); if (m && seaOf(m[1])) { gift = { sea: m[1], seed: +m[2], wave: Math.min(4, +m[3]), score: +m[4] }; } };
 const ACT = {
   open: () => { if (!lifting) start(); }, book: () => { sound('page'); setLayer(layer === 'book' ? '' : 'book'); }, how: () => { sound('page'); setLayer('how'); }, menu: () => { sound('page'); setLayer('menu'); }, set: () => { sound('page'); setLayer('set'); }, close: closeLayer,
-  land: () => P.landNow(), rewind: () => { if (!P.rewind()) sound('no'); }, wait: () => P.push('W'), hint: () => P.guide(), master: () => (G.master ? P.watch() : sound('no')), renew: () => P.renewSea(), throwback: () => { sound('splash'); P.choose(null); }, stopwatch: () => P.stopWatch(),
+  finish: () => P.finish(), land: () => P.landNow(), rewind: () => { if (!P.rewind()) sound('no'); }, wait: () => P.push('W'), hint: () => P.guide(), master: () => (G.master ? P.watch() : sound('no')), renew: () => P.renewSea(), throwback: () => { sound('splash'); P.choose(null); }, stopwatch: () => P.stopWatch(),
   hour: () => { sound('press'); clearPick(); V.info = V.info === 'h' ? null : 'h'; panel(); }, charm: (b) => { sound('press'); pickCharm(+b.dataset.i); }, swap: (b) => P.choose(+b.dataset.i), drop: () => { const i = askDrop(); if (i != null) P.dropCharm(i); }, x: () => {},
   sea: (b) => { sound('page'); sel = b.dataset.id; wave = 0; sureGo = false; drawPage(); }, wave: (b) => { sound('press'); wave = Math.max(0, Math.min(pages.maxWave(R, sel), wave + +b.dataset.d)); drawPage(); }, go: () => { if (contDay() && !sureGo) { sureGo = true; sound('no'); drawPage(); return; } sureGo = false; sound('flag'); go(); }, cont: () => { sound('flag'); const d = load(); begin(d, { kind: d.kind }); },
   fish: (b) => { sound('press'); bookSel = b.dataset.id; const st = page.querySelector('.depth').scrollTop; drawPage(); page.querySelector('.depth').scrollTop = st; },
@@ -100,6 +100,7 @@ document.addEventListener('pointerdown', wake, true); document.addEventListener(
 const hold = { t: 0, act: null }; $('#act').addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-act=rewind],[data-act=wait]'); if (b) { hold.act = b.dataset.act; hold.t = 380; } }); for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, () => { hold.act = null; });
 cv.addEventListener('pointerdown', (e) => { if (screen !== 'play' || layer || lifting) return; clearPick(); cv.setPointerCapture?.(e.pointerId); if (V.mode === 'watch') { P.stopWatch(); return; } P.pointer('down', e.clientX, e.clientY); });
 cv.addEventListener('pointermove', (e) => { if (screen === 'play' && !layer) P.pointer('move', e.clientX, e.clientY); }); for (const k of ['pointerup', 'pointercancel']) cv.addEventListener(k, (e) => { if (screen === 'play') P.pointer('up', e.clientX, e.clientY); });
+cv.addEventListener('pointerleave', (e) => { if (screen === 'play' && !layer && e.pointerType === 'mouse') P.leave(); });
 const KEYS = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R', w: 'U', s: 'D', a: 'L', d: 'R' };
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; const onBtn = document.activeElement?.closest?.('button,input');
@@ -145,6 +146,9 @@ scene('はじめて', '1投目。金の道が出ている', () => { begin(newDay
 scene('投げた', '1匹食いついた所', () => { begin(newDay('iso', FIRST), { first: true }); cast_(6); });
 for (const [i, s] of SEAS.entries()) scene(`海${i + 1}`, `${s.name}の中ほど。竿に札がある`, () => { begin(at(s.id, 3, 5)); cast_(9 + i); });
 scene('えらぶ', '竿がいっぱいで、どれと替えるか', () => { begin(at('iso', 3, 7)); cast_(8); G.d = { ...G.d, rod: G.d.rod.slice(0, G.d.slots).filter((r) => r.id !== G.st.at(-1).tip) }; while (G.d.rod.length < G.d.slots) { const id = Object.keys(FISH).find((k) => k !== G.st.at(-1).tip && !G.d.rod.some((r) => r.id === k)); G.d.rod.push({ id, lv: 2 }); } V.mode = 'choose'; G.pending = { s: G.st.at(-1), moves: G.moves, x: G.st[0].x }; P.say('竿がいっぱい。替える木札を押す'); draw_(); });
+scene('手詰まり', '食いつく魚が1匹もいない（ただで入れかえられる）', () => { const d = at('iso', 5, 4); begin({ ...d, casts: 1, world: { ...d.world, fish: d.world.fish.filter((f) => FISH[f.sp].size > 2) } }); });
+scene('主まで', '見立てが、届く主への道を出している', () => { const { d } = playDay('iso', 1, 'wise', { stop: false }); const i = d.log.findIndex(([x, mv], k) => x >= 0 && k && playSea(replay('iso', 1, d.log.slice(0, k)).world, x, mv, rulesOf(replay('iso', 1, d.log.slice(0, k)))).at(-1).caught); const e = replay('iso', 1, d.log.slice(0, i)); begin(e); const all = playSea(e.world, d.log[i][0], d.log[i][1], G.P); G.st = all.slice(0, -2); G.moves = d.log[i][1].slice(0, G.st.length - 1); const s = G.st.at(-1); V.aimX = V.boatX = G.st[0].x; V.mode = 'fish'; V.a = V.b = s; V.k = 1; V.show = { tip: s.tip, size: s.size, w: s.w, gone: new Set() }; P.guide(); draw_(); });
+scene('おまけ', '主を全部釣った後の投げ', () => { const d = at('sango', 2, 6); begin({ ...d, caught: d.world.boss.map((b) => b.id), world: { ...d.world, boss: d.world.boss.map((b) => ({ ...b, done: true })) } }); });
 scene('終わりの空', '10投目の夕方・夜', () => begin(at('sango', 5, 10)));
 scene('結果', '主をそろえた日の終わり', () => { const d = playDay('iso', 3, 'wise', { stop: false }).d; R.seas.iso = { best: 5, clear: 0, days: 1 }; begin(d); over(d); lift = 0; });
 scene('結果まけ', '主がいない日の終わり', () => { const d = playDay('uzu', 4, 'heavy', { stop: false }).d; begin(d); over(d); lift = 0; });

@@ -6,8 +6,8 @@ import { FISH, WEIGHT } from '../src/core/fish.js';
 import { POWER, rules, BASE } from '../src/core/rod.js';
 import { SEAS, BOSS, GIFT } from '../src/core/seas.js';
 import { makeSea, COUNT } from '../src/core/sea.js';
-import { newDay, rulesOf, land, fit, attach, digits, refresh, drop, replay, isOver, SLOTS, MAXLV, needOf, WAVE } from '../src/core/game.js';
-import { search } from '../src/core/bot.js';
+import { newDay, rulesOf, land, fit, attach, digits, refresh, stuck, drop, replay, isOver, SLOTS, MAXLV, needOf, WAVE } from '../src/core/game.js';
+import { search, toBoss } from '../src/core/bot.js';
 import { rngFrom, pick } from '../src/core/rng.js';
 
 const f = (id, sp, x, y, o = {}) => ({ id, sp, x, y, dx: 1, dy: 1, w: FISH[sp].w, ...o });
@@ -92,4 +92,21 @@ test('はじめての1日：金の道だけで 5連・1,000kg をこえる（mai
   const { readFileSync } = await import('node:fs'); const seed = +/FIRST = (\d+)/.exec(readFileSync(new URL('../src/ui/main.js', import.meta.url), 'utf8'))[1]; const d = newDay('iso', seed); const p = rulesOf(d); let s = null;
   for (let k = 0; k < 5; k++) { const b = s ? search(s.env, p, { width: 10, from: s, maxT: 22 }).best : search(d.world, p, { width: 5, maxT: 20 }).best; let q = s ?? cast(d.world, b.x, p); const n = q.bites; for (const m of b.p) { assert.notEqual(m, 'W', '待つ所はない'); q = step(q, m, p); if (q.bites > n) break; } s = q; if (s.bites >= 5) break; }
   assert.ok(s.bites >= 5 && s.w >= 1000);
+});
+test('糸にさえぎられた魚・近づけない魚に、印が付く（来る魚と見分ける）', () => {
+  const p = P([], { line: 30 }); const tip = (s) => ({ ...s, tip: 'saba', size: 2 }); // たいは4マス先まで気づく
+  const s = step(tip(last(sea([f(1, 'tai', 0, 2)]), 3, 'DDDDRU', p)), 'W', p); // 糸の縦の線が、たいと えさの間にある
+  assert.equal(s.fish[0].wall, 1); assert.equal(s.fish[0].on, 3);
+  const open = step(tip(last(sea([f(1, 'tai', 8, 2)]), 4, 'DDD', p)), 'W', p); assert.equal(open.fish[0].wall, 0); assert.equal(open.fish[0].on, 1);
+});
+test('食いつく魚が1匹もいない海だけ、ただで入れかわる。記録からも同じ日になる', () => {
+  const d = newDay('iso', 77); assert.equal(stuck(d), false); assert.equal(refresh(d).casts, d.casts - 1);
+  const big = { ...d, casts: 1, world: { ...d.world, fish: d.world.fish.filter((q) => FISH[q.sp].size > 2) } }; assert.equal(stuck(big), true);
+  const e = refresh(big); assert.equal(e.casts, 1); assert.equal(e.n, big.n); assert.equal(stuck(e), false); assert.deepEqual(e.log.at(-1), [-1, '', 1]);
+  const paid = replay('iso', 77, [[-1, '', 0]]); const free = replay('iso', 77, [[-1, '', 1]]); assert.equal(paid.casts, free.casts - 1); assert.deepEqual(paid.world, free.world);
+});
+test('見立ては、重さが足りて糸で届く主への道を返す', () => {
+  const b = [{ id: 'umigame', x: 6, y: 2, need: 5, done: false }]; const p = P(); const s = last(sea([f(1, 'kurage', 3, 1)], { boss: b }), 3, 'D');
+  const n = toBoss(s, p); let q = s; for (const m of n.p) q = step(q, m, p); assert.equal(q.caught, 'umigame');
+  assert.equal(toBoss({ ...s, w: 4 }, p), null); assert.equal(toBoss({ ...s, line: 1 }, p), null);
 });

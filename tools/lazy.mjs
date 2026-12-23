@@ -1,7 +1,7 @@
 // 楽な手で足りてしまわないかの測り。node tools/lazy.mjs [--n 10] [--sea iso]
-//   gold … 毎回「見立て」の金の道だけをたどり、伸びなくなったら上げる人（自分では何も考えない）
+//   gold … 毎回「見立て」の金の道だけ（届く主がいれば主へ）をたどり、伸びなくなったら上げる人（自分では何も考えない）
 import { newDay, rulesOf, land, fit, isOver, won } from '../src/core/game.js';
-import { search } from '../src/core/bot.js';
+import { search, toBoss } from '../src/core/bot.js';
 import { cast, step } from '../src/core/sim.js';
 import { SEAS } from '../src/core/seas.js';
 
@@ -10,7 +10,8 @@ export function gold(seaId, seed) {
   let d = newDay(seaId, seed);
   while (!isOver(d)) {
     const p = rulesOf(d); const a = search(d.world, p, { width: 5, maxT: 20 }).best; let s = cast(d.world, a.x, p); let ms = ''; let b = a;
-    for (let k = 0; k < 30 && b && b.s.w > s.w && !s.caught; k++) { const n0 = s.bites; for (const m of b.p) { s = step(s, m, p); ms += m; if (s.bites > n0 || s.caught) break; } if (s.bites === n0) break; b = search(s.env, p, { width: 10, from: s, maxT: 22 }).best; }
+    for (let k = 0; k < 30 && b && b.s.w > s.w && !s.caught; k++) { const hit = s.bites ? toBoss(s, p) : null; if (hit) { for (const m of hit.p) { s = step(s, m, p); ms += m; } break; } const n0 = s.bites; for (const m of b.p) { s = step(s, m, p); ms += m; if (s.bites > n0 || s.caught) break; } if (s.bites === n0) break; b = search(s.env, p, { width: 10, from: s, maxT: 22 }).best; }
+    if (s.bites && !s.caught) { const hit = toBoss(s, p); if (hit) for (const m of hit.p) { s = step(s, m, p); ms += m; } }
     if (!s.bites) break; d = land(d, s, { x: a.x, moves: ms, slot: fit(d, s.tip) === 'full' ? d.n % d.slots : null });
   }
   return d;

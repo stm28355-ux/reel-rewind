@@ -3,7 +3,7 @@ import { FISH } from './fish.js';
 import { rules } from './rod.js';
 import { makeSea, after, renew } from './sea.js';
 import { seaOf, GIFT, BOSS } from './seas.js';
-import { cast, step } from './sim.js';
+import { cast, step, bites } from './sim.js';
 import { HOURS, hourOf, makeHours } from './hours.js';
 
 export const SAVE_VERSION = 1;
@@ -57,8 +57,10 @@ export function land(d, s, { take = true, slot = null, moves = '', x = 0 } = {})
   return e;
 }
 
-// 海の魚を全部入れかえる（投げ1回ぶん）
-export const refresh = (d) => ({ ...d, casts: d.casts - 1, n: d.n + 1, world: renew(d.world), log: [...d.log, [-1, '', 0]] });
+// えびに食いつく大きさの魚が、海に1匹もいない（かくれみのなど。このままでは投げられない）
+export const stuck = (d) => { const P = rulesOf(d); return !d.world.fish.some((f) => bites(FISH[f.sp].size, 0, P)); };
+// 海の魚を全部入れかえる（投げ1回ぶん。手詰まりの時だけ、ただ）
+export const refresh = (d, free = stuck(d)) => ({ ...d, casts: d.casts - (free ? 0 : 1), n: d.n + (free ? 0 : 1), world: renew(d.world), log: [...d.log, [-1, '', free ? 1 : 0]] });
 // 竿から1つ外す（投げは使わない）
 export const drop = (d, i) => ({ ...d, rod: d.rod.filter((_, j) => j !== i), log: [...d.log, [-2, '', i]] });
 
@@ -67,7 +69,7 @@ export function replay(seaId, seed, log, wave = 0) {
   let d = newDay(seaId, seed, wave);
   for (const [x, moves, slot] of log) {
     if (isOver(d)) return null;
-    if (x === -1) { d = refresh(d); continue; }
+    if (x === -1) { d = refresh(d, slot === 1); continue; }
     if (x === -2) { d = drop(d, slot); continue; }
     const P = rulesOf(d); let s = cast(d.world, x, P);
     for (const m of moves) { s = step(s, m, P); if (!s) return null; }
